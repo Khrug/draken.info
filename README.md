@@ -1,134 +1,45 @@
-# Draken.info Site Update — Integration Guide
+# draken.info
 
-## What's in this package
+**Status:** current · **Last reviewed:** 2026-11-13 · **Owner:** Khrug
 
-```
-draken-site-update/
-├── templates/
-│   ├── base.html          ← REPLACES existing base.html
-│   ├── index.html         ← REPLACES existing index.html  
-│   └── post.html          ← REPLACES existing post.html
-├── static/
-│   ├── data/
-│   │   └── system.json    ← REPLACES existing system.json (now has real data)
-│   └── pages/
-│       └── sheaf-game.html ← NEW: standalone sheaf game page
-├── build-patch.js         ← NEW: additions to build.js for thesis + game pages
-├── style-additions.css    ← APPEND to end of existing style.css
-└── README.md              ← This file
-```
+Source of [draken.info](https://draken.info): the numbered DRK posts of the Draken framework, a sheaf-theoretic coherence framework by Khrug Engineering. The site is static, built with `node build.js` (gray-matter + marked), and Cloudflare Pages deploys it on every push to `main`.
 
-## Integration Steps
+- Theory: [Thesis 5.0](https://draken.info/thesis/), DOI [10.5281/zenodo.23121197](https://doi.org/10.5281/zenodo.23121197) (all versions: [10.5281/zenodo.19273482](https://doi.org/10.5281/zenodo.19273482))
+- Author: Kai Roininen (Khrug), ORCID [0009-0003-8049-7167](https://orcid.org/0009-0003-8049-7167)
+- Content licence: CC BY-SA 4.0
 
-### 1. Backup current site
+## Start here
+
+| File | What it governs |
+|---|---|
+| [`CLAUDE.md`](CLAUDE.md) | Repository layout, computed data, commands and the rules for agents working here |
+| [`docs/POST_STANDARD.md`](docs/POST_STANDARD.md) | The format every DRK post follows (published as `/data/post-standard.md`) |
+| [`docs/W-VERSIONS.md`](docs/W-VERSIONS.md) | Watertightness W: current version and history (W is never labelled Γ) |
+| [`docs/KO-W-DECISIONS.md`](docs/KO-W-DECISIONS.md) | Decisions on KnowledgeObjects (KO) and W |
+
+## Build
+
 ```bash
-cd C:\Draken\draken.info
-git stash   # or commit current state
+npm ci
+npm run validate      # post checks; errors abort the build
+node build.js         # full build to dist/; must exit 0 before any commit
+npm run check-links   # checks the built HTML, including #anchors
 ```
 
-### 2. Copy templates (overwrite existing)
-```bash
-copy draken-site-update\templates\base.html templates\base.html
-copy draken-site-update\templates\index.html templates\index.html
-copy draken-site-update\templates\post.html templates\post.html
-```
+`dist/` is build output. Never edit it by hand.
 
-### 3. Copy static files
-```bash
-copy draken-site-update\static\data\system.json static\data\system.json
-mkdir static\pages
-copy draken-site-update\static\pages\sheaf-game.html static\pages\sheaf-game.html
-```
+## Live data
 
-### 4. Add the thesis HTML
-Copy the thesis v3 HTML content into `static/pages/thesis.html`:
-- Use the `draken-thesis-v3.html` file we generated earlier
-- Strip the `<html>`, `<head>`, `<body>` wrapper tags — keep only the inner content
-- The build-patch.js wraps it in the base template automatically
+Every build computes these files. Front-page numbers come only from them.
 
-### 5. Append CSS additions
-```bash
-type draken-site-update\style-additions.css >> style.css
-```
+- [`/data/drk-index.json`](https://draken.info/data/drk-index.json): every DRK number, slug, title and date, plus `next_free`
+- [`/data/corpus-map.json`](https://draken.info/data/corpus-map.json): the corpus map
+- [`/data/ko.json`](https://draken.info/data/ko.json): the KO registry and its usage
+- [`/data/watertightness.json`](https://draken.info/data/watertightness.json): W, its components and leaks
+- [`/data/post-standard.md`](https://draken.info/data/post-standard.md), [`/llms.txt`](https://draken.info/llms.txt), [`/feed.xml`](https://draken.info/feed.xml)
 
-### 6. Update build.js
-Add these lines at the end of your existing build.js, before any final console.log:
+## Adding a post
 
-```javascript
-// ── Additional pages (v2 update) ──
-const { buildEnhancedLayerGrid, buildThesisPage, buildSheafGamePage, getSystemData } = require('./build-patch');
-buildThesisPage();
-buildSheafGamePage();
-```
-
-Also update the index page builder to use the enhanced layer grid:
-- In the function that builds the index, replace `{{layer_grid}}` with `{{layer_grid_enhanced}}`
-- Use `buildEnhancedLayerGrid(getSystemData())` to generate the HTML
-- Add `{{ko_embedded}}` template variable from system.json
-
-### 7. Build and test locally
-```bash
-node build.js
-# Open dist/index.html in browser
-# Check: /thesis/ page exists
-# Check: /sheaf-game/ page exists
-# Check: contact form appears (replaces chat)
-# Check: post pages have feedback form at bottom
-```
-
-### 8. Deploy
-```bash
-git add .
-git commit -m "v2: sheaf game, thesis page, contact forms, KO stats, enhanced layer grid"
-git push  # Cloudflare Pages auto-deploys
-```
-
-## What Changed
-
-### Navigation (base.html)
-- **Added:** "Thesis" link → /thesis/
-- **Added:** "🎮 Sheaf Game" button (red accent) → /sheaf-game/
-- **Removed:** "Codex" link (was pointing to #codex anchor, now inline)
-- **Removed:** "Source" link to GitHub (moved to footer)
-- **Updated:** Footer says "Göteborg" not "Stockholm"
-- **Added:** MathJax CDN for LaTeX rendering in thesis
-
-### Main Page (index.html)
-- **Added:** "Embeddings Complete" to signal bar
-- **Added:** Corpus Coherence Map (mini bar chart of per-article Γ scores)
-- **Added:** KO embedding status bar with progress indicator
-- **Added:** Enhanced layer grid showing which articles cover which layers (colored dots)
-- **Replaced:** "Ask Draken" chat widget → Contact form (sends to khrrug@gmail.com via FormSubmit)
-- **Added:** Corpus stats (total words, sources cited, cross-layer links)
-
-### Post Pages (post.html)
-- **Added:** Article coherence bar (Γ, layer count, KOs generated)
-- **Added:** Reader feedback form with types: Comment, Question, Annotation, Correction, Extension
-- **Added:** Section reference field for precise annotations
-- **Added:** Link to thesis at bottom
-
-### New Pages
-- **/thesis/** — Full Draken Framework monograph v3, with peer review feedback form
-- **/sheaf-game/** — Interactive sheaf pedagogy with 8 failure mode scenarios
-
-### system.json
-- Updated from 2 publications → 14 publications with full metadata
-- Added per-publication KO counts, layer arrays, coherence scores
-- Added corpus_stats (words, sources, cross-layer links)
-- Added ko_embedded count
-- Added layer_status for all 18 layers
-- Phase updated to "GENESIS → ALPHA"
-
-## Email Setup (separate from site update)
-The contact form uses FormSubmit.co (free, no backend needed).
-On first submission, FormSubmit sends a confirmation email to khrrug@gmail.com.
-Click "Confirm" in that email to activate the form.
-
-For kai@draken.info email, see the Cloudflare Email Routing setup guide
-provided in the conversation.
-
-## Notes
-- The sheaf game is vanilla JS — no React dependency, works on the static site as-is
-- FormSubmit handles CAPTCHA and spam filtering automatically
-- The thesis page loads MathJax for LaTeX equations
-- All new CSS is in style-additions.css — append to existing, don't replace
+1. Take the next number from `next_free` in `/data/drk-index.json`. DRK-134 is reserved.
+2. Write `posts/YYYY-MM-DD-slug.md` to `docs/POST_STANDARD.md`.
+3. Run `npm run validate` and `node build.js`, then push to `main`.
